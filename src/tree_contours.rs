@@ -1,5 +1,5 @@
 use core::f64;
-use std::f64::MIN;
+use std::{f64::MIN, fmt::Alignment::Center};
 
 use crate::tree_contours::ComparePointsLinesResult::PointArc;
 
@@ -535,7 +535,15 @@ impl FigureIntermediate {
                 }
             }
         }
-        // TODO circle line
+        let mut finished_lines_circles = false;
+        let mut start_i_line = 0;
+        while !finished_lines_circles {
+            let res = self.compare_lines_circles(start_i_line);
+            match res {
+
+            }
+            // TODO
+        }
         
         let mut finished_lines_lines = false;
         let mut start_i_line = 0;
@@ -646,6 +654,15 @@ impl FigureIntermediate {
                         self.merge_point_line(recipe1);
                     }
                 }
+            }
+        }
+    }
+
+    fn compare_lines_circles(&self, start_i_line: usize) {
+        for (counter, l) in self.lines[start_i_line..].iter().enumerate() {
+            let line_i = start_i_line + counter;
+            for (circle_i, c) in self.circles.iter().enumerate() {
+                //TODO
             }
         }
     }
@@ -1088,6 +1105,93 @@ fn compare_point_line(i_point: usize,
     None
 }
 
+enum LineCircleIntersectionResult {
+    SegOnePoint((crate::Pos, f64)), // pos, angle on circle
+    SegTwoPoints((f64, crate::Pos, crate::Pos, f64)), // start, p1, p2, stop
+    ArcOnePoint((crate::Pos, f64, f64)), // point, circle angle, arc angle
+    // TODO
+}
+
+fn segment_circle_one_point(p: crate::Pos, c: &Circle) -> Option<LineCircleIntersectionResult> {
+    let dif = p.add(&c.center.multiply(-1.));
+    let angle = dif.y.atan2(dif.x);
+    return Some(LineCircleIntersectionResult::SegOnePoint((p, angle)));
+}
+
+fn arc_circle_one_point(p: crate::Pos, c: &Circle, arc_angle: f64) -> Option<LineCircleIntersectionResult> {
+    let dif = p.add(&c.center.multiply(-1.));
+    let circle_angle = dif.y.atan2(dif.x);
+    return Some(LineCircleIntersectionResult::ArcOnePoint((p, circle_angle, arc_angle)));
+
+fn compare_line_cicle(l: &Line, c: &Circle) -> Option<LineCircleIntersectionResult> {
+    match l {
+        Line::Segment(seg) => {
+            let res = intersect_circle_line(&c.center, c.radius, &seg.point1, &seg.point2);
+            match res {
+                CircleIntersectionResult::None => {
+                    return None;
+                }
+                CircleIntersectionResult::OnePoint(p) => {
+                    if check_point_on_segment_line(&p, &seg.point1, &seg.point2) {
+                        return segment_circle_one_point(p, c);
+                    } else {
+                        return None;
+                    }
+                }
+                CircleIntersectionResult::TwoPoints((p1, p2)) => {
+                    if check_point_on_segment_line(&p1, &seg.point1, &seg.point2) {
+                        if check_point_on_segment_line(&p2, &seg.point1, &seg.point2) {
+                            let dif1 = p1.add(&c.center.multiply(-1.));
+                            let angle1 = dif1.y.atan2(dif1.x);
+                            let dif2 = p2.add(&c.center.multiply(-1.));
+                            let angle2 = dif2.y.atan2(dif2.x);
+                            if (angle1 < angle2) == c.is_outer {
+                                return Some(LineCircleIntersectionResult::SegTwoPoints((angle1, p1, p2, angle2)));
+                            } else {
+                                return Some(LineCircleIntersectionResult::SegTwoPoints((angle2, p2, p1, angle1)));
+                            }
+                            // return in order start - p1 - p2 - stop
+                            // start and stop for the arc p1 - p2
+                        } else {
+                            return segment_circle_one_point(p1, c);
+                        }
+                    } else {
+                        if check_point_on_segment_line(&p2, &seg.point1, &seg.point2) {
+                            return segment_circle_one_point(p2, c);
+                        } else {
+                            return None;
+                        }
+                    }
+                }
+            }
+        }
+        Line::Arc(arc) => {
+            let res = intersect_circle_circle(&arc.center, &c.center, arc.radius, c.radius);
+            match res {
+                CircleIntersectionResult::None => {
+                    return None;
+                }
+                CircleIntersectionResult::OnePoint(p) => {
+                    let point_on_arc = check_point_in_arc(arc, &p);
+                    match point_on_arc {
+                        None => {
+                            return None;
+                        }
+                        Some(angle) => {
+                            return arc_circle_one_point(p, c, angle);
+                        }
+                    }
+                }
+                CircleIntersectionResult::TwoPoints((p1, p2)) => {
+                    let point1_on_arc = check_point_in_arc(arc, &p1);
+                    // TODO
+                }
+            }
+            return None;
+            //TODO
+        }
+    }
+}
 enum ComparePointsLinesResult {
     PointSegment((usize, usize)),
     PointArc((usize, usize, f64)) // point, arc, angle
