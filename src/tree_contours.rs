@@ -3,7 +3,7 @@ use std::{f64::MIN, fmt::Alignment::Center};
 
 use crate::tree_contours::ComparePointsLinesResult::PointArc;
 
-const MIN_DELTA: f64 = 0.000001;
+const MIN_DELTA: f64 = 0.00001;
 
 pub struct LineSegment {
     point1: crate::Pos,
@@ -257,7 +257,7 @@ impl FigureIntermediate {
                 let arc = self.lines.swap_remove(arc_n);
                 self.remove_line_num_that_was_swapped(arc_n);
                 match &arc.line {
-                    Line::Segment(_seg) => {} // error if we are here
+                    Line::Segment(_seg) => {unreachable!()} // error if we are here
                     Line::Arc(inner_arc) => {
                         let new_arc_1 = Arc::new(inner_arc.center.clone(), inner_arc.radius, inner_arc.angle_start, angle);
                         let new_arc_2 = Arc::new(inner_arc.center.clone(), inner_arc.radius, angle, inner_arc.angle_stop);
@@ -272,7 +272,7 @@ impl FigureIntermediate {
                 let seg = self.lines.swap_remove(seg_n);
                 self.remove_line_num_that_was_swapped(seg_n);
                 match &seg.line {
-                    Line::Arc(_arc) => {} // error if we are here
+                    Line::Arc(_arc) => {unreachable!()} // error if we are here
                     Line::Segment(inner_seg) => {
                         let new_pos = self.points[p_n].pos.clone();
                         let new_line1 = LineSegment::new(inner_seg.point1.clone(), new_pos.clone());
@@ -615,12 +615,31 @@ impl FigureIntermediate {
                 match line {
                     Line::Segment(_) => {unreachable!()}
                     Line::Arc(_) => {
-                        // TODO
+                        let arc_recipe = ComparePointsLinesResult::PointArc((p_n, line_i, arc_angle));
+                        self.merge_point_line(arc_recipe);
                     }
                 }
-                //TODO
             }
             LineCircleIntersectionResult::ArcTwoPoints((point1, arc_angle1, point2, arc_angle2)) => {
+                let interm_point1 = PointForIntermediate{
+                    pos: point1,
+                    lines_starting: vec![],
+                    lines_stopping: vec![]
+                };
+                self.points.push(interm_point1);
+                let p_n = self.points.len() - 1;
+                self.merge_point_circle(p_n, circle_i);
+                let line = &self.lines[line_i].line;
+                match line {
+                    Line::Segment(_) => {unreachable!()}
+                    Line::Arc(_) => {
+                        let arc_recipe = ComparePointsLinesResult::PointArc((p_n, line_i, arc_angle1));
+                        self.merge_point_line(arc_recipe);
+                    }
+                }
+                let arc_from_circle_i = self.lines.len() - 3;
+                let arc1_from_arc_i = self.lines.len() - 2;
+                let arc2_from_arc_i = self.lines.len() - 1;
                 //TODO
             }
             LineCircleIntersectionResult::SegOnePoint(p) => {
@@ -635,8 +654,8 @@ impl FigureIntermediate {
                 let line = &self.lines[line_i].line;
                 match line {
                     Line::Segment(_) => {
-                        let recipe = ComparePointsLinesResult::PointSegment((p_n, line_i));
-                        self.merge_point_line(recipe);
+                        let seg_recipe = ComparePointsLinesResult::PointSegment((p_n, line_i));
+                        self.merge_point_line(seg_recipe);
                     }
                     Line::Arc(_) => {unreachable!()}
                 }
@@ -733,7 +752,7 @@ impl FigureIntermediate {
             let i = counter + start_i_circle;
             for (counter2, c2) in self.circles[i + 1..].iter().enumerate() {
                 let j = counter2 + i + 1;
-                if c1.center.distance_squared(&c2.center) < MIN_DELTA {
+                if check_same_point(&c1.center, &c2.center) {
                     if c1.radius - c2.radius < MIN_DELTA {
                         if c1.is_outer == c2.is_outer {
                             return Some((i, j, CircleCircleRes::SameCircle));
@@ -1207,12 +1226,13 @@ fn compare_line_cicle(l: &Line, c: &Circle) -> Option<LineCircleIntersectionResu
             }
         }
         Line::Arc(arc) => {
-            let res = intersect_circle_circle(&arc.center, &c.center, arc.radius, c.radius);
+            let res = intersect_circle_circle_possible_same_center(&arc.center, &c.center, arc.radius, c.radius);
             match res {
-                CircleIntersectionResult::None => {
+                CircleCircleIntersectionResult::None => {
                     return None;
                 }
-                CircleIntersectionResult::OnePoint(p) => {
+                CircleCircleIntersectionResult::SameCircle => {unreachable!()}
+                CircleCircleIntersectionResult::OnePoint(p) => {
                     let point_on_arc = check_point_in_arc(arc, &p);
                     match point_on_arc {
                         None => {
@@ -1223,7 +1243,7 @@ fn compare_line_cicle(l: &Line, c: &Circle) -> Option<LineCircleIntersectionResu
                         }
                     }
                 }
-                CircleIntersectionResult::TwoPoints((p1, p2)) => {
+                CircleCircleIntersectionResult::TwoPoints((p1, p2)) => {
                     let point1_on_arc = check_point_in_arc(arc, &p1);
                     let point2_on_arc = check_point_in_arc(arc, &p2);
                     match point1_on_arc {
@@ -1359,6 +1379,36 @@ fn intersect_circle_circle(c1: &crate::Pos, c2: &crate::Pos, r1: f64, r2: f64) -
                         CircleIntersectionResult::TwoPoints((res_p1, res_p2))
                     }
                 }
+            }
+        }
+    }
+}
+
+enum CircleCircleIntersectionResult {
+    None,
+    OnePoint(crate::Pos),
+    TwoPoints((crate::Pos, crate::Pos)),
+    SameCircle,
+}
+
+fn intersect_circle_circle_possible_same_center(c1: &crate::Pos, c2: &crate::Pos, r1: f64, r2: f64) -> CircleCircleIntersectionResult {
+    if check_same_point(&c1, &c2) {
+        if (r1 - r2).abs() < MIN_DELTA {
+            return CircleCircleIntersectionResult::SameCircle;
+        } else {
+            return CircleCircleIntersectionResult::None;
+        }
+    } else {
+        let res = intersect_circle_circle(c1, c2, r1, r2);
+        match res {
+            CircleIntersectionResult::None => {
+                return CircleCircleIntersectionResult::None;
+            }
+            CircleIntersectionResult::OnePoint(p) => {
+                return CircleCircleIntersectionResult::OnePoint(p);
+            }
+            CircleIntersectionResult::TwoPoints((p1, p2)) => {
+                return CircleCircleIntersectionResult::TwoPoints((p1, p2));
             }
         }
     }
