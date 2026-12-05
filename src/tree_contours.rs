@@ -648,7 +648,7 @@ impl FigureIntermediate {
                 let arc1_line = &self.lines[arc1_from_arc_i].line;
                 match arc1_line {
                     Line::Arc(arc1) => {
-                        if (arc1.angle_start - arc_angle2).abs() + (arc_angle2 - arc1.angle_stop).abs() > (arc1.angle_stop - arc1.angle_start).abs() {
+                        if (arc1.angle_start - arc_angle2).abs() + (arc_angle2 - arc1.angle_stop).abs() > (arc1.angle_stop - arc1.angle_start).abs() + MIN_DELTA {
                             arc_to_subdivide_i = arc2_from_arc_i;
                         } else {
                             arc_to_subdivide_i = arc1_from_arc_i;
@@ -718,7 +718,7 @@ impl FigureIntermediate {
                 match seg1_line {
                     Line::Arc(_) => {unreachable!()}
                     Line::Segment(seg1) => {
-                        if p2.distance(&seg1.point1) + p2.distance(&seg1.point2) > seg1.point1.distance(&seg1.point2) {
+                        if p2.distance(&seg1.point1) + p2.distance(&seg1.point2) > seg1.point1.distance(&seg1.point2) + MIN_DELTA {
                             seg_to_subdivide_i = seg2_i;
                         } else {
                             seg_to_subdivide_i = seg1_i;
