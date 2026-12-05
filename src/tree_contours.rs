@@ -718,7 +718,7 @@ impl FigureIntermediate {
                 match seg1_line {
                     Line::Arc(_) => {unreachable!()}
                     Line::Segment(seg1) => {
-                        if p2.distance_squared(&seg1.point1) + p2.distance_squared(&seg1.point2) > seg1.point1.distance_squared(&seg1.point2) {
+                        if p2.distance(&seg1.point1) + p2.distance(&seg1.point2) > seg1.point1.distance(&seg1.point2) {
                             seg_to_subdivide_i = seg2_i;
                         } else {
                             seg_to_subdivide_i = seg1_i;
