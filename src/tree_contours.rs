@@ -619,6 +619,7 @@ impl FigureIntermediate {
                         self.merge_point_line(arc_recipe);
                     }
                 }
+                self.adjust_new_point(p_n);
             }
             LineCircleIntersectionResult::ArcTwoPoints((point1, arc_angle1, point2, arc_angle2)) => {
                 let interm_point1 = PointForIntermediate{
@@ -629,18 +630,46 @@ impl FigureIntermediate {
                 self.points.push(interm_point1);
                 let p_n = self.points.len() - 1;
                 self.merge_point_circle(p_n, circle_i);
-                let line = &self.lines[line_i].line;
-                match line {
-                    Line::Segment(_) => {unreachable!()}
-                    Line::Arc(_) => {
-                        let arc_recipe = ComparePointsLinesResult::PointArc((p_n, line_i, arc_angle1));
-                        self.merge_point_line(arc_recipe);
-                    }
-                }
+                let arc_recipe = ComparePointsLinesResult::PointArc((p_n, line_i, arc_angle1));
+                self.merge_point_line(arc_recipe);
+                
                 let arc_from_circle_i = self.lines.len() - 3;
                 let arc1_from_arc_i = self.lines.len() - 2;
                 let arc2_from_arc_i = self.lines.len() - 1;
-                //TODO
+                let interm_point2 = PointForIntermediate{
+                    pos: point2.clone(),
+                    lines_starting: vec![],
+                    lines_stopping: vec![]
+                };
+                self.points.push(interm_point2);
+                let p_n2 = self.points.len() - 1;
+                //determine which arc to subdivide
+                let arc_to_subdivide_i;
+                let arc1_line = &self.lines[arc1_from_arc_i].line;
+                match arc1_line {
+                    Line::Arc(arc1) => {
+                        if (arc1.angle_start - arc_angle2).abs() + (arc_angle2 - arc1.angle_stop).abs() > (arc1.angle_stop - arc1.angle_start).abs() {
+                            arc_to_subdivide_i = arc2_from_arc_i;
+                        } else {
+                            arc_to_subdivide_i = arc1_from_arc_i;
+                        }
+                    }
+                    Line::Segment(_) => {unreachable!()}
+                }
+                let arc_from_arc_recipe = ComparePointsLinesResult::PointArc((p_n2, arc_to_subdivide_i, arc_angle2));
+                self.merge_point_line(arc_from_arc_recipe);
+
+                let line_from_circle = &self.lines[arc_from_circle_i].line;
+                match line_from_circle {
+                    Line::Segment(_) => {unreachable!()}
+                    Line::Arc(arc_from_circle) => {
+                        let angle_arc_from_circle = check_point_in_arc(arc_from_circle, &point2).unwrap();
+                        let arc_from_circle_recipe = ComparePointsLinesResult::PointArc((p_n2, arc_from_circle_i, angle_arc_from_circle));
+                        self.merge_point_line(arc_from_circle_recipe);
+                    }
+                }
+                self.adjust_new_point(p_n);
+                self.adjust_new_point(p_n2);
             }
             LineCircleIntersectionResult::SegOnePoint(p) => {
                 let interm_point = PointForIntermediate{
@@ -659,12 +688,59 @@ impl FigureIntermediate {
                     }
                     Line::Arc(_) => {unreachable!()}
                 }
+                self.adjust_new_point(p_n);
             }
             LineCircleIntersectionResult::SegTwoPoints((p1, p2)) => {
-                //TODO
+                let interm_point1 = PointForIntermediate{
+                    pos: p1,
+                    lines_starting: vec![],
+                    lines_stopping: vec![]
+                };
+                self.points.push(interm_point1);
+                let p_n = self.points.len() - 1;
+                self.merge_point_circle(p_n, circle_i);
+                let seg_recipe = ComparePointsLinesResult::PointSegment((p_n, line_i));
+                self.merge_point_line(seg_recipe);
+
+                let arc_from_circle_i = self.lines.len() - 3;
+                let seg1_i = self.lines.len() - 2;
+                let seg2_i = self.lines.len() - 1;
+                let interm_point2 = PointForIntermediate{
+                    pos: p2.clone(),
+                    lines_starting: vec![],
+                    lines_stopping: vec![]
+                };
+                self.points.push(interm_point2);
+                let p_n2 = self.points.len() - 1;
+                //determine which arc to subdivide
+                let seg_to_subdivide_i;
+                let seg1_line = &self.lines[seg1_i].line;
+                match seg1_line {
+                    Line::Arc(_) => {unreachable!()}
+                    Line::Segment(seg1) => {
+                        if p2.distance_squared(&seg1.point1) + p2.distance_squared(&seg1.point2) > seg1.point1.distance_squared(&seg1.point2) {
+                            seg_to_subdivide_i = seg2_i;
+                        } else {
+                            seg_to_subdivide_i = seg1_i;
+                        }
+                    }
+                }
+                let seg_recipe = ComparePointsLinesResult::PointSegment((p_n2, seg_to_subdivide_i));
+                self.merge_point_line(seg_recipe);
+
+                let line_from_circle = &self.lines[arc_from_circle_i].line;
+                match line_from_circle {
+                    Line::Segment(_) => {unreachable!()}
+                    Line::Arc(arc_from_circle) => {
+                        let angle_arc_from_circle = check_point_in_arc(arc_from_circle, &p2).unwrap();
+                        let arc_from_circle_recipe = ComparePointsLinesResult::PointArc((p_n2, arc_from_circle_i, angle_arc_from_circle));
+                        self.merge_point_line(arc_from_circle_recipe);
+                    }
+                }
+                self.adjust_new_point(p_n);
+                self.adjust_new_point(p_n2);
             }
         }
-        // TODO
     }
 
     fn merge_circle_circle(&mut self, i: usize, j: usize, recipe: CircleCircleRes) {
@@ -687,6 +763,7 @@ impl FigureIntermediate {
                 let p_n = self.points.len() - 1;
                 self.merge_point_circle(p_n, j);
                 self.merge_point_circle(p_n, i);
+                self.adjust_new_point(p_n);
             }
             CircleCircleRes::TwoPoints((p1, p2)) => {
                 let interm_point1 = PointForIntermediate{
@@ -708,13 +785,13 @@ impl FigureIntermediate {
                     lines_stopping: vec![]
                 };
                 self.points.push(interm_point2);
-                let p_n = self.points.len() - 1;
+                let p_n2 = self.points.len() - 1;
                 let line2 = &self.lines[l2].line;
                 match line2 {
                     Line::Segment(_) => {unreachable!()}
                     Line::Arc(arc2) => {
                         let angle2 = check_point_in_arc(arc2, &p2).unwrap();
-                        let recipe2 = ComparePointsLinesResult::PointArc((p_n, l2, angle2));
+                        let recipe2 = ComparePointsLinesResult::PointArc((p_n2, l2, angle2));
                         self.merge_point_line(recipe2);
                     }
                 }
@@ -723,10 +800,12 @@ impl FigureIntermediate {
                     Line::Segment(_) => {unreachable!()}
                     Line::Arc(arc1) => {
                         let angle1 = check_point_in_arc(arc1, &p2).unwrap();
-                        let recipe1 = ComparePointsLinesResult::PointArc((p_n, l1, angle1));
+                        let recipe1 = ComparePointsLinesResult::PointArc((p_n2, l1, angle1));
                         self.merge_point_line(recipe1);
                     }
                 }
+                self.adjust_new_point(p_n);
+                self.adjust_new_point(p_n2);
             }
         }
     }
@@ -793,6 +872,8 @@ impl FigureIntermediate {
         }
         None
     }
+
+    // TODO add adjust_new_point where we create new points
 
     fn adjust_new_point(&mut self, point_num: usize) {
         let mut done = false;
