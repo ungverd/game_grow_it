@@ -565,6 +565,68 @@ impl FigureIntermediate {
                 }
             }
         }
+        self.clean_figure();
+        self.find_angles_of_visibility_for_each_line();
+        // TODO
+    }
+
+    fn clean_figure(&mut self) {
+        self.remove_exceeding_corner_lines();
+        self.clear_inner_points_and_lines();
+        self.remove_exceeding_contours();
+        // TODO
+    }
+
+    fn remove_exceeding_corner_lines(&mut self) {
+        for (p_i, p) in self.points.iter().enumerate() {
+            // TODO
+        }
+        // TODO
+    }
+
+    fn order_lines_counterclockwise(&self, p_i: usize, p: &PointForIntermediate) {
+        // TODO
+    }
+
+    fn get_order_counterclockwise_of_two_lines(&self,
+        p: &PointForIntermediate,
+        p_i: usize,
+        l1_i: usize,
+        l2_i: usize) {
+        // TODO
+    }
+
+    fn get_angle_line_point(&self, p_i: usize, l_i: usize) -> f64 {
+        let l_interm = &self.lines[l_i];
+        let l = &l_interm.line;
+        let is_outcoming = p_i == l_interm.start_point_index;
+        match l {
+            Line::Arc(arc) => {
+                // TODO
+                return 0.;
+            }
+            Line::Segment(seg) => {
+                let dif;
+                if is_outcoming {
+                    dif = seg.point2.add(&seg.point1.multiply(-1.));
+                } else {
+                    dif = seg.point1.add(&seg.point2.multiply(-1.));
+                }
+                return dif.y.atan2(dif.x);
+            }
+        }
+    }
+
+    fn clear_inner_points_and_lines(&mut self) {
+        // TODO
+    }
+
+    fn remove_exceeding_contours(&mut self) {
+        // TODO
+    }
+
+    fn find_angles_of_visibility_for_each_line(&mut self) {
+        // TODO
     }
 
     fn merge_point_circle(&mut self, p_n: usize, c_n: usize) {
@@ -872,8 +934,6 @@ impl FigureIntermediate {
         }
         None
     }
-
-    // TODO add adjust_new_point where we create new points
 
     fn adjust_new_point(&mut self, point_num: usize) {
         let mut done = false;
