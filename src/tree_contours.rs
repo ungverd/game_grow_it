@@ -1,5 +1,5 @@
 use core::f64;
-use std::{f64::MIN, fmt::Alignment::Center};
+use std::{f64::{MIN, consts::PI}, fmt::Alignment::Center};
 
 use crate::tree_contours::ComparePointsLinesResult::PointArc;
 
@@ -589,10 +589,29 @@ impl FigureIntermediate {
     }
 
     fn get_order_counterclockwise_of_two_lines(&self,
-        p: &PointForIntermediate,
         p_i: usize,
         l1_i: usize,
-        l2_i: usize) {
+        l2_i: usize) -> std::cmp::Ordering {
+        let angle1 = self.get_angle_line_point(p_i, l1_i);
+        let angle2 = self.get_angle_line_point(p_i, l2_i);
+        let dif = angle1 - angle2;
+        if dif.abs() < MIN_DELTA || (dif + f64::consts::PI * 2.).abs() < MIN_DELTA || (dif - f64::consts::PI * 2.).abs() < MIN_DELTA {
+            return self.get_order_same_angle(p_i, l1_i, l2_i);
+        } else {
+            if dif < 0. {
+                return std::cmp::Ordering::Less;
+            } else {
+                return std::cmp::Ordering::Greater;
+            }
+        }
+        // TODO
+    }
+
+    fn get_order_same_angle(&self,
+                            p_i: usize,
+                            l1_i: usize,
+                            l2_i: usize) -> std::cmp::Ordering {
+        return std::cmp::Ordering::Equal;
         // TODO
     }
 
@@ -602,8 +621,13 @@ impl FigureIntermediate {
         let is_outcoming = p_i == l_interm.start_point_index;
         match l {
             Line::Arc(arc) => {
-                // TODO
-                return 0.;
+                let point = &self.points[p_i].pos;
+                let dif = arc.center.add(&point.multiply(-1.));
+                if (arc.angle_stop > arc.angle_start) == is_outcoming {
+                    return (-dif.x).atan2(dif.y);
+                } else {
+                    return (dif.x).atan2(-dif.y);
+                }
             }
             Line::Segment(seg) => {
                 let dif;
