@@ -585,6 +585,11 @@ impl FigureIntermediate {
     }
 
     fn order_lines_counterclockwise(&self, p_i: usize, p: &PointForIntermediate) {
+        let iter_1 = p.lines_starting.iter().map(|x| (x, true));
+        let iter_2 = p.lines_stopping.iter().map(|x| (x, false));
+        let mut iter_both = (iter_1.chain(iter_2)).collect::<Vec<(&usize, bool)>>();
+        iter_both.sort_by(|(x1, _), (y1, _)| 
+            self.get_order_counterclockwise_of_two_lines(p_i, **x1, **y1));
         // TODO
     }
 
@@ -604,15 +609,33 @@ impl FigureIntermediate {
                 return std::cmp::Ordering::Greater;
             }
         }
-        // TODO
     }
 
     fn get_order_same_angle(&self,
                             p_i: usize,
                             l1_i: usize,
                             l2_i: usize) -> std::cmp::Ordering {
-        return std::cmp::Ordering::Equal;
-        // TODO
+        let c1 = self.get_curvature_line_point(p_i, l1_i);
+        let c2 = self.get_curvature_line_point(p_i, l2_i);
+        c1.total_cmp(&c2)
+    }
+
+    fn get_curvature_line_point(&self, p_i: usize, l_i: usize) -> f64 {
+        let l_interm = &self.lines[l_i];
+        let l = &l_interm.line;
+        match l {
+            Line::Arc(arc) => {
+                let is_outcoming = p_i == l_interm.start_point_index;
+                if (arc.angle_stop > arc.angle_start) == is_outcoming {
+                    return 1. / arc.radius;
+                } else {
+                    return -1. / arc.radius;
+                }
+            }
+            Line::Segment(_) => {
+                return 0.;
+            }
+        }
     }
 
     fn get_angle_line_point(&self, p_i: usize, l_i: usize) -> f64 {
