@@ -578,19 +578,37 @@ impl FigureIntermediate {
     }
 
     fn remove_exceeding_corner_lines(&mut self) {
+        let mut lines_to_remove: Vec<usize> = vec![];
         for (p_i, p) in self.points.iter().enumerate() {
-            // TODO
+            let ordered_lines = self.order_lines_counterclockwise(p_i, p);
+            let mut lines_to_save: Vec<usize> = vec![];
+            for i1 in 0..ordered_lines.len() {
+                let i2 = (i1 + 1) % ordered_lines.len();
+                let (l1, is_outcoming_1) = ordered_lines[i1];
+                let (l2, is_outcoming_2) = ordered_lines[i2];
+                if !is_outcoming_1 && is_outcoming_2 {
+                    lines_to_save.push(*l1);
+                    lines_to_save.push(*l2);
+                }
+            }
+            for (l_i, _) in ordered_lines {
+                if !lines_to_remove.contains(l_i) && !lines_to_save.contains(l_i) {
+                    lines_to_remove.push(*l_i);
+                }
+            }
         }
-        // TODO
+        for l_num in lines_to_remove {
+            self.remove_line(l_num);
+        }
     }
 
-    fn order_lines_counterclockwise(&self, p_i: usize, p: &PointForIntermediate) {
+    fn order_lines_counterclockwise<'a>(&self, p_i: usize, p: &'a PointForIntermediate) -> Vec<(&'a usize, bool)> {
         let iter_1 = p.lines_starting.iter().map(|x| (x, true));
         let iter_2 = p.lines_stopping.iter().map(|x| (x, false));
         let mut iter_both = (iter_1.chain(iter_2)).collect::<Vec<(&usize, bool)>>();
         iter_both.sort_by(|(x1, _), (y1, _)| 
             self.get_order_counterclockwise_of_two_lines(p_i, **x1, **y1));
-        // TODO
+        iter_both
     }
 
     fn get_order_counterclockwise_of_two_lines(&self,
@@ -664,7 +682,19 @@ impl FigureIntermediate {
         }
     }
 
+    fn remove_empty_point(&mut self) {
+        // TODO
+    }
+
     fn clear_inner_points_and_lines(&mut self) {
+        let finished = false;
+        while !finished {
+            for (p_i, point) in self.points.iter().enumerate() {
+                if point.lines_starting.len() != point.lines_stopping.len() {
+                    // TODO
+                }
+            }
+        } 
         // TODO
     }
 
