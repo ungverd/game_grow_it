@@ -21,6 +21,7 @@ pub struct Circle {
     center: crate::Pos,
     radius: f64,
     is_outer: bool,
+    multiplexity: u32,
 }
 
 pub enum Line {
@@ -68,6 +69,7 @@ impl Circle {
             center,
             radius,
             is_outer,
+            multiplexity: 1,
         }
     }
 }
@@ -102,6 +104,10 @@ struct LineForIntermediate {
     start_point_index: usize,
     stop_point_index: usize,
     line: Line,
+    multiplexity: u32,
+    is_to_delete: bool,
+    angle_start: Option<f64>,
+    angle_stop: Option<f64>
 }
 
 struct PointForIntermediate {
@@ -135,7 +141,11 @@ impl FigureIntermediate {
                             let l = LineForIntermediate{
                                 start_point_index: first_point_num + i,
                                 stop_point_index: first_point_num + (i + 1) % cont_len,
-                                line
+                                line,
+                                multiplexity: 1,
+                                is_to_delete: false,
+                                angle_start: None,
+                                angle_stop: None
                             };
                             lines.push(l);
                         }
@@ -216,12 +226,20 @@ impl FigureIntermediate {
         let for_interm1 = LineForIntermediate{
             start_point_index,
             stop_point_index: p_n,
-            line: line1
+            line: line1,
+            multiplexity: old_line.multiplexity,
+            is_to_delete: false,
+            angle_start: None,
+            angle_stop: None,
         };
         let for_interm2 = LineForIntermediate{
             start_point_index: p_n,
             stop_point_index,
-            line: line2
+            line: line2,
+            multiplexity: old_line.multiplexity,
+            is_to_delete: false,
+            angle_start: None,
+            angle_stop: None,
         };
         self.lines.push(for_interm1);
         self.lines.push(for_interm2);
@@ -350,6 +368,7 @@ impl FigureIntermediate {
             }
             IntersectLineLineResult::SameParallel => {
                 self.remove_line(l2_num);
+                self.lines[l1_num].multiplexity += 1;
             }
             IntersectLineLineResult::ArcSegmentOnePoint((pos, angle)) => {
                 let point_num = self.points.len();
@@ -571,9 +590,9 @@ impl FigureIntermediate {
     }
 
     fn clean_figure(&mut self) {
+        //self.remove_exceeding_contours();
         self.remove_exceeding_corner_lines();
         self.clear_inner_points_and_lines();
-        self.remove_exceeding_contours();
         // TODO
     }
 
@@ -598,7 +617,7 @@ impl FigureIntermediate {
             }
         }
         for l_num in lines_to_remove {
-            self.remove_line(l_num);
+            self.lines[l_num].is_to_delete = true;
         }
     }
 
@@ -722,7 +741,11 @@ impl FigureIntermediate {
         let new_interm = LineForIntermediate {
             start_point_index: p_n,
             stop_point_index: p_n,
-            line: new_line
+            line: new_line,
+            multiplexity: circle.multiplexity,
+            is_to_delete: false,
+            angle_start: None,
+            angle_stop: None
         };
         self.lines.push(new_interm);
     }
@@ -886,6 +909,7 @@ impl FigureIntermediate {
         match recipe {
             CircleCircleRes::SameCircle => {
                 self.circles.swap_remove(j);
+                self.circles[i].multiplexity += 1;
             }
             CircleCircleRes::SameOpposite => {
                 self.circles.swap_remove(j);
